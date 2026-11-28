@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "965349612611",
+    "project_id": "svyaz-e65e9",
+    "storage_bucket": "svyaz-e65e9.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:965349612611:android:7bca56d61cd15dc9d008f6",
+        "android_client_info": {
+          "package_name": "com.example.svyaz_messenger"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDm04lRJyompk8vsy6o5IaZFMgsYBNkq2E"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,0 +1,28 @@
+связЬ 1.5.0 — состав предварительного патча
+
+Server:
+- server/index.js
+- server/db.js
+- server/package.json
+- server/package-lock.json
+
+Client:
+- client/pubspec.yaml
+- client/lib/core/config.dart
+- client/lib/network/network_service.dart
+- client/lib/screens/chat_screen.dart
+- client/lib/screens/user_profile_screen.dart
+- client/lib/screens/group_profile_screen.dart (новый)
+- client/lib/screens/home_screen.dart
+- client/lib/screens/new_group_screen.dart
+- client/lib/terminal/terminal.dart
+
+Документация:
+- README_1.5.0_PATCH_RU.md
+- PATCH_CONTENTS_RU.txt
+- client/server/ (синхронизированная копия backend)
+
+Auth:
+- Регистрация с username + email и/или phone; без OTP.
+- Вход по username, email или phone.
+- Username остаётся публичным идентификатором.

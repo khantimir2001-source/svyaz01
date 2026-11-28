@@ -121,3 +121,45 @@ app.*.symbols
 !**/ios/**/default.perspectivev3
 !/packages/flutter_tools/test/data/dart_dependencies_test/**/.packages
 !/dev/ci/**/Gemfile.lock
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.jks
+*.keystore
+firebase-admin.json
+service-account*.json
+
+# Dependencies and generated files
+node_modules/
+.dart_tool/
+.pub-cache/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# User data
+server/data/
+server/uploads/
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+
+# Local Android files
+client/android/local.properties
+*.iml
+*.bak
+
+# Temporary
+*.log
+*.pid
+
+# Keep Gradle Wrapper required for reproducible Android builds
+!client/android/gradlew
+!client/android/gradlew.bat
+!client/android/gradle/wrapper/gradle-wrapper.jar
+client/scripts/deploy_server.sh
