@@ -42,7 +42,8 @@ class ChatEncryption {
     for (final userId in userIds) {
       final userDevices = await _devicesFor(userId);
       if (userDevices.isEmpty) {
-        throw Exception('У участника с ID $userId нет зарегистрированного устройства. Отправка без шифрования запрещена.');
+        throw Exception(
+            'У участника с ID $userId нет зарегистрированного устройства. Отправка без шифрования запрещена.');
       }
       devices.addAll(userDevices);
     }
@@ -52,7 +53,8 @@ class ChatEncryption {
       final deviceId = (device['id'] ?? '').toString();
       final publicKeyText = (device['encryptionPublicKey'] ?? '').toString();
       if (deviceId.isEmpty || publicKeyText.isEmpty) {
-        throw Exception('В каталоге найдено некорректное криптографическое устройство.');
+        throw Exception(
+            'В каталоге найдено некорректное криптографическое устройство.');
       }
 
       final remoteKey = SimplePublicKey(
@@ -90,7 +92,8 @@ class ChatEncryption {
       'envelopes': envelopes,
     });
     if (body.length > 32000) {
-      throw Exception('Зашифрованное сообщение слишком большое. Уменьшите текст или число устройств участников.');
+      throw Exception(
+          'Зашифрованное сообщение слишком большое. Уменьшите текст или число устройств участников.');
     }
     return body;
   }
@@ -112,9 +115,9 @@ class ChatEncryption {
 
     final identity = await SvyazIdentity.loadOrCreate();
     final envelope = envelopes.cast<Map<String, dynamic>?>().firstWhere(
-      (item) => item?['recipientDeviceId'] == identity.deviceId,
-      orElse: () => null,
-    );
+          (item) => item?['recipientDeviceId'] == identity.deviceId,
+          orElse: () => null,
+        );
     if (envelope == null) {
       throw Exception('Для этого устройства нет ключа сообщения.');
     }
@@ -126,20 +129,22 @@ class ChatEncryption {
     final senderDeviceId = (envelope['senderDeviceId'] ?? '').toString();
     final senderDevices = await _devicesFor(int.parse(message.senderId));
     final senderDevice = senderDevices.cast<Map<String, dynamic>?>().firstWhere(
-      (item) => item?['id'] == senderDeviceId,
-      orElse: () => null,
-    );
+          (item) => item?['id'] == senderDeviceId,
+          orElse: () => null,
+        );
     if (senderDevice == null) {
       throw Exception('Не найден открытый ключ устройства отправителя.');
     }
 
     final signingKeyText = (senderDevice['signingPublicKey'] ?? '').toString();
-    final encryptionKeyText = (senderDevice['encryptionPublicKey'] ?? '').toString();
+    final encryptionKeyText =
+        (senderDevice['encryptionPublicKey'] ?? '').toString();
     if (signingKeyText.isEmpty || encryptionKeyText.isEmpty) {
       throw Exception('В каталоге отсутствует ключ отправителя.');
     }
 
-    final signatureBytes = base64Decode((envelope['signature'] ?? '').toString());
+    final signatureBytes =
+        base64Decode((envelope['signature'] ?? '').toString());
     final unsigned = <String, dynamic>{
       'version': envelope['version'],
       'senderUserId': envelope['senderUserId'],

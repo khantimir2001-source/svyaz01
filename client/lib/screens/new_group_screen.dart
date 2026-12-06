@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../core/palette.dart';
 import 'package:flutter/services.dart';
 
 import '../network/network_service.dart';
@@ -119,7 +120,8 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
 
     final title = _title.text.trim();
     if (title.length < 2 || title.length > 48) {
-      setState(() => _error = 'Название группы должно содержать от 2 до 48 символов.');
+      setState(() =>
+          _error = 'Название группы должно содержать от 2 до 48 символов.');
       return;
     }
 
@@ -131,7 +133,8 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
         .toList();
 
     if (memberIds.length > 99) {
-      setState(() => _error = 'В группу можно добавить не более 99 пользователей.');
+      setState(
+          () => _error = 'В группу можно добавить не более 99 пользователей.');
       return;
     }
 
@@ -142,7 +145,8 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
     });
 
     try {
-      final conversation = await NetworkService.instance.createGroup(title, memberIds);
+      final conversation =
+          await NetworkService.instance.createGroup(title, memberIds);
       if (!mounted) return;
       HapticFeedback.lightImpact();
       Navigator.of(context).pop(conversation);
@@ -251,7 +255,8 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
                     final username = _selectedNames[id] ?? 'Пользователь $id';
                     return InputChip(
                       label: Text(username),
-                      onDeleted: _creating ? null : () => _toggleUser(id, false),
+                      onDeleted:
+                          _creating ? null : () => _toggleUser(id, false),
                     );
                   }).toList(),
                 ),
@@ -285,12 +290,12 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
                         keyboardDismissBehavior:
                             ScrollViewKeyboardDismissBehavior.onDrag,
                         itemCount: _results.length,
-                        separatorBuilder: (_, __) =>
-                            const SizedBox(height: 4),
+                        separatorBuilder: (_, __) => const SizedBox(height: 4),
                         itemBuilder: (context, index) {
                           final user = _results[index];
                           final id = int.tryParse('${user['id'] ?? ''}') ?? -1;
-                          final username = '${user['username'] ?? 'Пользователь'}';
+                          final username =
+                              '${user['username'] ?? 'Пользователь'}';
                           final selected = _selected.contains(id);
 
                           return Material(
@@ -305,13 +310,13 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
                                   : (value) => _toggleUser(id, value == true),
                               title: Text(username),
                               secondary: CircleAvatar(
-                                backgroundColor: const Color(0xFF351322),
+                                backgroundColor: Pal.c(0xFF351322),
                                 child: Text(
                                   username.isEmpty
                                       ? '?'
                                       : username.substring(0, 1).toUpperCase(),
-                                  style: const TextStyle(
-                                    color: Color(0xFFE7A0B8),
+                                  style: TextStyle(
+                                    color: Pal.c(0xFFE7A0B8),
                                   ),
                                 ),
                               ),

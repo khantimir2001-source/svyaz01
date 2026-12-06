@@ -68,12 +68,19 @@ class LocalDatabase {
       onOpen: (db) async {
         final columns = await db.rawQuery('PRAGMA table_info(messages)');
         if (!columns.any((c) => c['name'] == 'message_type')) {
-          await db.execute("ALTER TABLE messages ADD COLUMN message_type TEXT NOT NULL DEFAULT 'text'");
+          await db.execute(
+              "ALTER TABLE messages ADD COLUMN message_type TEXT NOT NULL DEFAULT 'text'");
         }
-        if (!columns.any((c) => c['name'] == 'edited_at')) await db.execute('ALTER TABLE messages ADD COLUMN edited_at INTEGER');
-        if (!columns.any((c) => c['name'] == 'deleted_at')) await db.execute('ALTER TABLE messages ADD COLUMN deleted_at INTEGER');
-        if (!columns.any((c) => c['name'] == 'reply_to')) await db.execute('ALTER TABLE messages ADD COLUMN reply_to TEXT');
-        if (!columns.any((c) => c['name'] == 'reactions_json')) await db.execute("ALTER TABLE messages ADD COLUMN reactions_json TEXT NOT NULL DEFAULT '[]'");
+        if (!columns.any((c) => c['name'] == 'edited_at'))
+          await db.execute('ALTER TABLE messages ADD COLUMN edited_at INTEGER');
+        if (!columns.any((c) => c['name'] == 'deleted_at'))
+          await db
+              .execute('ALTER TABLE messages ADD COLUMN deleted_at INTEGER');
+        if (!columns.any((c) => c['name'] == 'reply_to'))
+          await db.execute('ALTER TABLE messages ADD COLUMN reply_to TEXT');
+        if (!columns.any((c) => c['name'] == 'reactions_json'))
+          await db.execute(
+              "ALTER TABLE messages ADD COLUMN reactions_json TEXT NOT NULL DEFAULT '[]'");
       },
     );
     return _db!;
@@ -142,8 +149,9 @@ class LocalDatabase {
       'outbox',
       {
         'attempts': attempts,
-        'next_attempt':
-            DateTime.now().add(Duration(seconds: seconds)).millisecondsSinceEpoch,
+        'next_attempt': DateTime.now()
+            .add(Duration(seconds: seconds))
+            .millisecondsSinceEpoch,
       },
       where: 'message_id=?',
       whereArgs: [id],
@@ -167,7 +175,8 @@ class LocalDatabase {
       where: 'message_id=?',
       whereArgs: [id],
       limit: 1,
-    )).isNotEmpty;
+    ))
+        .isNotEmpty;
   }
 
   Future<void> markSeen(String id) async {

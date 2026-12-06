@@ -85,8 +85,7 @@ class MediaEncryption {
       final envelopes = <Map<String, dynamic>>[];
       for (final device in devices) {
         final deviceId = (device['id'] ?? '').toString();
-        final publicKeyText =
-            (device['encryptionPublicKey'] ?? '').toString();
+        final publicKeyText = (device['encryptionPublicKey'] ?? '').toString();
         if (deviceId.isEmpty || publicKeyText.isEmpty) {
           throw Exception('В каталоге найдено некорректное устройство.');
         }

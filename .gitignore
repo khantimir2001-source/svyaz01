@@ -163,3 +163,5 @@ client/android/local.properties
 !client/android/gradlew.bat
 !client/android/gradle/wrapper/gradle-wrapper.jar
 client/scripts/deploy_server.sh
+
+!client/pubspec.lock

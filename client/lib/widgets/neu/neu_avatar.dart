@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/palette.dart';
 import 'neu_container.dart';
 
 class NeuAvatar extends StatelessWidget {
@@ -26,27 +27,30 @@ class NeuAvatar extends StatelessWidget {
       padding: const EdgeInsets.all(3),
       child: ClipOval(
         child: image != null
-            ? Image(image: image!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => _fallback(initial))
+            ? Image(
+                image: image!,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => _fallback(initial))
             : _fallback(initial),
       ),
     );
   }
 
   Widget _fallback(String initial) => ColoredBox(
-        color: const Color(0xFF351522),
+        color: Pal.c(0xFF351522),
         child: Center(
           child: initial.isNotEmpty
               ? Text(
                   initial.substring(0, 1).toUpperCase(),
                   style: TextStyle(
-                    color: const Color(0xFFE7A0B8),
+                    color: Pal.c(0xFFE7A0B8),
                     fontSize: size * .38,
                     fontWeight: FontWeight.w700,
                   ),
                 )
               : Icon(
                   isGroup ? Icons.groups_rounded : Icons.person_rounded,
-                  color: const Color(0xFFD36A8D),
+                  color: Pal.c(0xFFD36A8D),
                   size: size * .48,
                 ),
         ),

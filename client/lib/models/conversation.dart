@@ -14,12 +14,12 @@ class SvyazConversation {
   });
 
   Map<String, dynamic> toMap() => {
-    'id': id,
-    'title': title,
-    'is_group': group ? 1 : 0,
-    'updated_at': updatedAt.millisecondsSinceEpoch,
-    'unread': unread,
-  };
+        'id': id,
+        'title': title,
+        'is_group': group ? 1 : 0,
+        'updated_at': updatedAt.millisecondsSinceEpoch,
+        'unread': unread,
+      };
 
   factory SvyazConversation.fromMap(Map<String, dynamic> m) =>
       SvyazConversation(

@@ -13,8 +13,7 @@ class MeshPacket {
     required this.path,
   });
 
-  bool get expired =>
-      message.ttl <= 0 || message.hopCount >= message.ttl;
+  bool get expired => message.ttl <= 0 || message.hopCount >= message.ttl;
 
   MeshPacket forward(String relayDevice) {
     return MeshPacket(

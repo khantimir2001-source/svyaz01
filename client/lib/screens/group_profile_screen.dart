@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import '../core/palette.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../network/network_service.dart';
@@ -47,12 +48,16 @@ class _GroupProfileScreenState extends State<GroupProfileScreen> {
         widget.conversation['title'] = _group!['title'];
         widget.conversation['avatarUrl'] = _group!['avatarUrl'];
         widget.conversation['memberCount'] = _group!['memberCount'];
-        _members = (profile['members'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+        _members = (profile['members'] as List? ?? [])
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
         _actions = actions;
         _error = null;
       });
     } catch (e) {
-      if (mounted) setState(() => _error = '$e'.replaceFirst('Exception: ', ''));
+      if (mounted)
+        setState(() => _error = '$e'.replaceFirst('Exception: ', ''));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -60,18 +65,31 @@ class _GroupProfileScreenState extends State<GroupProfileScreen> {
 
   Future<void> _editInfo() async {
     final title = TextEditingController(text: '${_group?['title'] ?? ''}');
-    final description = TextEditingController(text: '${_group?['description'] ?? ''}');
+    final description =
+        TextEditingController(text: '${_group?['description'] ?? ''}');
     final values = await showDialog<List<String>>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Информация о группе'),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: title, maxLength: 48, decoration: const InputDecoration(labelText: 'Название')),
-          TextField(controller: description, maxLength: 500, maxLines: 3, decoration: const InputDecoration(labelText: 'Описание')),
+          TextField(
+              controller: title,
+              maxLength: 48,
+              decoration: const InputDecoration(labelText: 'Название')),
+          TextField(
+              controller: description,
+              maxLength: 500,
+              maxLines: 3,
+              decoration: const InputDecoration(labelText: 'Описание')),
         ]),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Отмена')),
-          FilledButton(onPressed: () => Navigator.pop(context, [title.text.trim(), description.text.trim()]), child: const Text('Сохранить')),
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Отмена')),
+          FilledButton(
+              onPressed: () => Navigator.pop(
+                  context, [title.text.trim(), description.text.trim()]),
+              child: const Text('Сохранить')),
         ],
       ),
     );
@@ -83,14 +101,16 @@ class _GroupProfileScreenState extends State<GroupProfileScreen> {
       return;
     }
     await _run(() async {
-      await NetworkService.instance.updateGroupProfile(_id, title: values[0], description: values[1]);
+      await NetworkService.instance
+          .updateGroupProfile(_id, title: values[0], description: values[1]);
       await _load();
     });
   }
 
   Future<void> _changeAvatar() async {
     try {
-      final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 88, maxWidth: 1024);
+      final picked = await ImagePicker().pickImage(
+          source: ImageSource.gallery, imageQuality: 88, maxWidth: 1024);
       if (picked == null) return;
       await _run(() async {
         await NetworkService.instance.uploadGroupAvatar(_id, File(picked.path));
@@ -163,10 +183,15 @@ class _GroupProfileScreenState extends State<GroupProfileScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Покинуть группу?'),
-        content: const Text('Вы больше не будете получать сообщения этой группы.'),
+        content:
+            const Text('Вы больше не будете получать сообщения этой группы.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Отмена')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Покинуть')),
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Отмена')),
+          FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Покинуть')),
         ],
       ),
     );
@@ -193,19 +218,29 @@ class _GroupProfileScreenState extends State<GroupProfileScreen> {
   }
 
   void _toast(String value) {
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value.replaceFirst('Exception: ', ''))));
+    if (mounted)
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(value.replaceFirst('Exception: ', ''))));
   }
 
   String _actionLabel(Map<String, dynamic> action) {
     switch (action['action']) {
-      case 'group_created': return '${action['actorName']} создал группу';
-      case 'member_added': return '${action['actorName']} добавил участника';
-      case 'member_left': return '${action['actorName']} покинул группу';
-      case 'ownership_transferred': return '${action['actorName']} передал владение группой';
-      case 'profile_updated': return '${action['actorName']} изменил информацию группы';
-      case 'settings_updated': return '${action['actorName']} изменил разрешения';
-      case 'avatar_updated': return '${action['actorName']} изменил аватар группы';
-      default: return '${action['actorName']} · действие группы';
+      case 'group_created':
+        return '${action['actorName']} создал группу';
+      case 'member_added':
+        return '${action['actorName']} добавил участника';
+      case 'member_left':
+        return '${action['actorName']} покинул группу';
+      case 'ownership_transferred':
+        return '${action['actorName']} передал владение группой';
+      case 'profile_updated':
+        return '${action['actorName']} изменил информацию группы';
+      case 'settings_updated':
+        return '${action['actorName']} изменил разрешения';
+      case 'avatar_updated':
+        return '${action['actorName']} изменил аватар группы';
+      default:
+        return '${action['actorName']} · действие группы';
     }
   }
 
@@ -217,14 +252,25 @@ class _GroupProfileScreenState extends State<GroupProfileScreen> {
       appBar: AppBar(
         title: const Text('Профиль группы'),
         actions: [
-          if (_isAdmin) IconButton(onPressed: _busy ? null : _editInfo, tooltip: 'Изменить группу', icon: const Icon(Icons.edit_outlined)),
-          if (_isOwner) IconButton(onPressed: _busy ? null : _editSettings, tooltip: 'Настройки группы', icon: const Icon(Icons.settings_outlined)),
+          if (_isAdmin)
+            IconButton(
+                onPressed: _busy ? null : _editInfo,
+                tooltip: 'Изменить группу',
+                icon: const Icon(Icons.edit_outlined)),
+          if (_isOwner)
+            IconButton(
+                onPressed: _busy ? null : _editSettings,
+                tooltip: 'Настройки группы',
+                icon: const Icon(Icons.settings_outlined)),
         ],
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
-              ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(_error!, textAlign: TextAlign.center)))
+              ? Center(
+                  child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(_error!, textAlign: TextAlign.center)))
               : RefreshIndicator(
                   onRefresh: _load,
                   child: ListView(
@@ -234,52 +280,94 @@ class _GroupProfileScreenState extends State<GroupProfileScreen> {
                         child: Column(children: [
                           GestureDetector(
                             onTap: _isOwner ? _changeAvatar : null,
-                            child: Stack(alignment: Alignment.bottomRight, children: [
-                              CircleAvatar(
-                                radius: 48,
-                                backgroundColor: const Color(0xFF451326),
-                                backgroundImage: avatar.isEmpty ? null : NetworkImage(NetworkService.instance.authenticatedMediaUrl(avatar), headers: {'Authorization': 'Bearer ${NetworkService.instance.token ?? ''}'}),
-                                child: avatar.isEmpty ? const Icon(Icons.groups_rounded, size: 44, color: Color(0xFFE7A0B8)) : null,
-                              ),
-                              if (_isOwner) const CircleAvatar(radius: 14, backgroundColor: Color(0xFF71334F), child: Icon(Icons.edit, size: 14, color: Colors.white)),
-                            ]),
+                            child: Stack(
+                                alignment: Alignment.bottomRight,
+                                children: [
+                                  CircleAvatar(
+                                    radius: 48,
+                                    backgroundColor: Pal.c(0xFF451326),
+                                    backgroundImage: avatar.isEmpty
+                                        ? null
+                                        : NetworkImage(
+                                            NetworkService.instance
+                                                .authenticatedMediaUrl(avatar),
+                                            headers: {
+                                                'Authorization':
+                                                    'Bearer ${NetworkService.instance.token ?? ''}'
+                                              }),
+                                    child: avatar.isEmpty
+                                        ? Icon(Icons.groups_rounded,
+                                            size: 44, color: Pal.c(0xFFE7A0B8))
+                                        : null,
+                                  ),
+                                  if (_isOwner)
+                                    CircleAvatar(
+                                        radius: 14,
+                                        backgroundColor: Pal.c(0xFF71334F),
+                                        child: Icon(Icons.edit,
+                                            size: 14, color: Colors.white)),
+                                ]),
                           ),
                           const SizedBox(height: 12),
-                          Text('${group?['title'] ?? 'Группа'}', style: const TextStyle(fontSize: 23, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
-                          Text('${_members.length} участников · ${group?['myRole'] ?? 'member'}', style: const TextStyle(color: Colors.white60)),
+                          Text('${group?['title'] ?? 'Группа'}',
+                              style: const TextStyle(
+                                  fontSize: 23, fontWeight: FontWeight.bold),
+                              textAlign: TextAlign.center),
+                          Text(
+                              '${_members.length} участников · ${group?['myRole'] ?? 'member'}',
+                              style: TextStyle(color: Pal.fg(0.6))),
                           if ('${group?['description'] ?? ''}'.isNotEmpty) ...[
                             const SizedBox(height: 10),
-                            Text('${group?['description']}', textAlign: TextAlign.center, style: const TextStyle(height: 1.4)),
+                            Text('${group?['description']}',
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(height: 1.4)),
                           ],
                         ]),
                       ),
                       const SizedBox(height: 22),
                       Row(children: [
-                        const Expanded(child: Text('Участники', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
-                        Text('${_members.length}', style: const TextStyle(color: Colors.white60)),
+                        const Expanded(
+                            child: Text('Участники',
+                                style: TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w700))),
+                        Text('${_members.length}',
+                            style: TextStyle(color: Pal.fg(0.6))),
                       ]),
                       const SizedBox(height: 8),
                       for (final member in _members)
                         ListTile(
                           contentPadding: EdgeInsets.zero,
                           leading: CircleAvatar(
-                            backgroundColor: const Color(0xFF451326),
-                            child: Text(_initial(member), style: const TextStyle(color: Color(0xFFE7A0B8))),
+                            backgroundColor: Pal.c(0xFF451326),
+                            child: Text(_initial(member),
+                                style:
+                                    TextStyle(color: Pal.c(0xFFE7A0B8))),
                           ),
-                          title: Text((member['displayName'] ?? '').toString().isEmpty ? '@${member['username']}' : '${member['displayName']}'),
-                          subtitle: Text('@${member['username']} · ${member['role']}'),
+                          title: Text(
+                              (member['displayName'] ?? '').toString().isEmpty
+                                  ? '@${member['username']}'
+                                  : '${member['displayName']}'),
+                          subtitle: Text(
+                              '@${member['username']} · ${member['role']}'),
                           trailing: const Icon(Icons.chevron_right),
-                          onTap: () => widget.onOpenUser(int.tryParse('${member['id']}') ?? 0),
+                          onTap: () => widget
+                              .onOpenUser(int.tryParse('${member['id']}') ?? 0),
                         ),
                       const Divider(height: 28),
-                      const Text('Последние действия', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                      const Text('Последние действия',
+                          style: TextStyle(
+                              fontSize: 18, fontWeight: FontWeight.w700)),
                       const SizedBox(height: 6),
-                      if (_actions.isEmpty) const Text('История пока пуста', style: TextStyle(color: Colors.white54)),
+                      if (_actions.isEmpty)
+                        Text('История пока пуста',
+                            style: TextStyle(color: Pal.fg(0.54))),
                       for (final action in _actions.take(12))
                         ListTile(
                           contentPadding: EdgeInsets.zero,
                           dense: true,
-                          leading: const Icon(Icons.history, color: Color(0xFFD04B78)),
+                          leading: Icon(Icons.history,
+                              color: Pal.c(0xFFD04B78)),
                           title: Text(_actionLabel(action)),
                           subtitle: Text(_date(action['createdAt'])),
                         ),
@@ -290,8 +378,16 @@ class _GroupProfileScreenState extends State<GroupProfileScreen> {
                         label: const Text('Покинуть группу'),
                       ),
                       if (_isOwner)
-                        const Padding(padding: EdgeInsets.only(top: 8), child: Text('Если вы владелец, права автоматически перейдут следующему участнику. Если вы единственный участник, группа будет удалена.', style: TextStyle(color: Colors.white54), textAlign: TextAlign.center)),
-                      if (_busy) const Padding(padding: EdgeInsets.only(top: 14), child: Center(child: CircularProgressIndicator())),
+                        Padding(
+                            padding: EdgeInsets.only(top: 8),
+                            child: Text(
+                                'Если вы владелец, права автоматически перейдут следующему участнику. Если вы единственный участник, группа будет удалена.',
+                                style: TextStyle(color: Pal.fg(0.54)),
+                                textAlign: TextAlign.center)),
+                      if (_busy)
+                        const Padding(
+                            padding: EdgeInsets.only(top: 14),
+                            child: Center(child: CircularProgressIndicator())),
                     ],
                   ),
                 ),
@@ -299,7 +395,8 @@ class _GroupProfileScreenState extends State<GroupProfileScreen> {
   }
 
   String _initial(Map<String, dynamic> member) {
-    final value = (member['displayName'] ?? member['username'] ?? '?').toString().trim();
+    final value =
+        (member['displayName'] ?? member['username'] ?? '?').toString().trim();
     return value.isEmpty ? '?' : value[0].toUpperCase();
   }
 

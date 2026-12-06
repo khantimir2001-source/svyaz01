@@ -1,4 +1,4 @@
-# связЬ 1.4.0 — Push & Calls, этап 1
+# свяzь 1.4.0 — Push & Calls, этап 1
 
 ## Реализовано в этом проходе
 - Серверные таблицы push_devices и call_sessions с additive CREATE TABLE IF NOT EXISTS.

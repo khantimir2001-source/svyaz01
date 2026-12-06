@@ -1,7 +1,7 @@
 name: svyaz_messenger
-description: "связЬ Messenger"
+description: "свяzь Messenger"
 publish_to: "none"
-version: 1.5.0+15
+version: 1.6.0+16
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
@@ -30,7 +30,12 @@ dependencies:
   firebase_core: ^3.13.0
   firebase_messaging: ^15.2.5
   flutter_local_notifications: ^18.0.1
-
+  timezone: ^0.10.0
+  camera: ^0.12.2
+  flutter_map: ^8.1.1
+  latlong2: ^0.9.1
+  geolocator: ^13.0.2
+  flutter_webrtc: ^0.12.12
 dev_dependencies:
   flutter_test:
     sdk: flutter

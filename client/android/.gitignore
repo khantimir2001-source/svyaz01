@@ -12,8 +12,3 @@ GeneratedPluginRegistrant.java
 key.properties
 **/*.keystore
 **/*.jks
-
-# Keep Gradle Wrapper scripts and wrapper JAR in Git
-!gradlew
-!gradlew.bat
-!gradle-wrapper.jar

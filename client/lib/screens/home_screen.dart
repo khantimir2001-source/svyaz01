@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import '../core/palette.dart';
 import 'package:flutter/services.dart';
 import 'dart:io';
 
@@ -12,6 +14,10 @@ import 'contacts_screen.dart';
 import 'new_group_screen.dart';
 import 'profile_screen.dart';
 import 'terminal_screen.dart';
+import 'maps_screen.dart';
+import 'calendar_screen.dart';
+import 'call_screen.dart';
+import '../services/push_notification_service.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.onLogout, required this.username});
@@ -28,11 +34,84 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _loading = true;
   String? _error;
   String _query = '';
+  final Set<String> _handledIncomingCalls = {};
+  final List<String> _handledIncomingCallOrder = [];
+  StreamSubscription<Map<String, dynamic>>? _pushCallSubscription;
 
   @override
   void initState() {
     super.initState();
     _load();
+    _connectCallEvents();
+    final push = PushNotificationService.instance;
+    _pushCallSubscription = push.callEvents.listen(_handleCallEvent);
+    final pending = push.takePendingCallEvent();
+    if (pending != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _handleCallEvent(pending);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _pushCallSubscription?.cancel();
+    NetworkService.instance.disconnectRealtime();
+    super.dispose();
+  }
+
+  Future<void> _connectCallEvents() async {
+    await NetworkService.instance
+        .connectRealtime((_) {}, onCallEvent: _handleCallEvent);
+  }
+
+  Future<void> _handleCallEvent(Map<String, dynamic> event) async {
+    if (!mounted || event['type'] != 'call_incoming') return;
+    final call = event['call'];
+    if (call is! Map) return;
+    final id = '${call['id'] ?? ''}';
+    if (id.isEmpty || !_handledIncomingCalls.add(id)) return;
+    _handledIncomingCallOrder.add(id);
+    if (_handledIncomingCallOrder.length > 100) {
+      final expiredId = _handledIncomingCallOrder.removeAt(0);
+      _handledIncomingCalls.remove(expiredId);
+    }
+    final accept = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+              backgroundColor: Pal.c(0xFF211820),
+              title: Text(
+                  'Входящий ${call['callType'] == 'video' ? 'видеозвонок' : 'звонок'}'),
+              content: Text('${call['callerName'] ?? 'Собеседник'} звонит вам'),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.pop(ctx, false),
+                    child: const Text('Отклонить')),
+                FilledButton(
+                    onPressed: () => Navigator.pop(ctx, true),
+                    child: const Text('Ответить')),
+              ],
+            ));
+    if (!mounted) return;
+    try {
+      if (accept == true) {
+        await NetworkService.instance.answerCall(id);
+        if (!mounted) return;
+        await Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => CallScreen(
+                  callId: id,
+                  callType: '${call['callType'] ?? 'audio'}',
+                  peerName: '${call['callerName'] ?? 'Собеседник'}',
+                  isCaller: false,
+                )));
+      } else {
+        await NetworkService.instance.declineCall(id);
+      }
+    } catch (e) {
+      if (mounted)
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Ошибка звонка: $e')));
+    }
   }
 
   Future<void> _load() async {
@@ -42,10 +121,14 @@ class _HomeScreenState extends State<HomeScreen> {
         if (conversation['isGroup'] == true) continue;
         final peerId = int.tryParse('${conversation['peerId'] ?? ''}');
         if (peerId == null || peerId <= 0) continue;
-        final localName = await LocalDatabase.instance.getSetting('contact_name_$peerId');
-        final localAvatar = await LocalDatabase.instance.getSetting('contact_avatar_$peerId');
-        if (localName != null && localName.isNotEmpty) conversation['localContactName'] = localName;
-        if (localAvatar != null && File(localAvatar).existsSync()) conversation['localContactAvatar'] = localAvatar;
+        final localName =
+            await LocalDatabase.instance.getSetting('contact_name_$peerId');
+        final localAvatar =
+            await LocalDatabase.instance.getSetting('contact_avatar_$peerId');
+        if (localName != null && localName.isNotEmpty)
+          conversation['localContactName'] = localName;
+        if (localAvatar != null && File(localAvatar).existsSync())
+          conversation['localContactAvatar'] = localAvatar;
       }
       if (!mounted) return;
       setState(() {
@@ -54,10 +137,11 @@ class _HomeScreenState extends State<HomeScreen> {
         _error = null;
       });
     } catch (e) {
-      if (mounted) setState(() {
-        _loading = false;
-        _error = '$e';
-      });
+      if (mounted)
+        setState(() {
+          _loading = false;
+          _error = '$e';
+        });
     }
   }
 
@@ -98,6 +182,7 @@ class _HomeScreenState extends State<HomeScreen> {
           currentUserId: int.parse('${user['id']}'),
         ),
       ));
+      await _connectCallEvents();
       await _load();
     } catch (e) {
       if (mounted) {
@@ -142,7 +227,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final date = DateTime.fromMillisecondsSinceEpoch(value).toLocal();
     final now = DateTime.now();
     String two(int n) => n.toString().padLeft(2, '0');
-    if (date.year == now.year && date.month == now.month && date.day == now.day) {
+    if (date.year == now.year &&
+        date.month == now.month &&
+        date.day == now.day) {
       return '${two(date.hour)}:${two(date.minute)}';
     }
     if (now.difference(DateTime(date.year, date.month, date.day)).inDays == 1) {
@@ -151,13 +238,31 @@ class _HomeScreenState extends State<HomeScreen> {
     return '${two(date.day)}.${two(date.month)}';
   }
 
+  bool _conversationIsGroup(Map<String, dynamic> c) {
+    final raw = c['isGroup'] ?? c['is_group'] ?? c['type'];
+    return raw == true || raw == 1 || raw == '1' || raw == 'group';
+  }
+
   ImageProvider? _avatarFor(Map<String, dynamic> c) {
-    final local = c['localContactAvatar']?.toString() ?? '';
-    if (local.isNotEmpty && File(local).existsSync()) return FileImage(File(local));
-    final url = c['peerAvatarUrl']?.toString() ?? '';
-    if (url.isEmpty || c['isGroup'] == true) return null;
+    final local = c['localContactAvatar']?.toString().trim() ?? '';
+    if (local.isNotEmpty) {
+      final file = File(local);
+      if (file.existsSync()) return FileImage(file);
+    }
+
+    final isGroup = _conversationIsGroup(c);
+    final candidates = isGroup
+        ? [c['avatarUrl'], c['avatar_url'], c['groupAvatarUrl']]
+        : [c['peerAvatarUrl'], c['peer_avatar_url'], c['avatarUrl']];
+    final url = candidates
+        .map((value) => value?.toString().trim() ?? '')
+        .firstWhere((value) => value.isNotEmpty, orElse: () => '');
+    if (url.isEmpty) return null;
+
+    final resolved = NetworkService.instance.authenticatedMediaUrl(url);
+    if (resolved.isEmpty) return null;
     return NetworkImage(
-      NetworkService.instance.authenticatedMediaUrl(url),
+      resolved,
       headers: {
         'Authorization': 'Bearer ${NetworkService.instance.token ?? ''}',
       },
@@ -173,7 +278,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ProfileScreen(username: widget.username, onLogout: widget.onLogout),
     ];
     return Scaffold(
-      backgroundColor: const Color(0xFF1B1B22),
+      backgroundColor: Pal.c(0xFF1B1B22),
       body: SafeArea(
         child: AnimatedSwitcher(
           duration: const Duration(milliseconds: 240),
@@ -202,14 +307,14 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 NeuAvatar(size: 48, label: widget.username),
                 const SizedBox(width: 15),
-                const Expanded(
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         'ЛИЧНЫЕ СООБЩЕНИЯ',
                         style: TextStyle(
-                          color: Color(0xFFC36A88),
+                          color: Pal.c(0xFFC36A88),
                           letterSpacing: 1.7,
                           fontSize: 9,
                           fontWeight: FontWeight.w800,
@@ -223,7 +328,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           fontSize: 31,
                           height: 1.05,
                           fontWeight: FontWeight.bold,
-                          color: Colors.white,
+                          color: Pal.foreground,
                         ),
                       ),
                     ],
@@ -249,7 +354,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   width: 43,
                   height: 43,
                   depth: 3,
-                  color: const Color(0xFF8F1743),
+                  color: Pal.c(0xFF8F1743),
                   onTap: _newChat,
                   child: const Icon(Icons.add, color: Colors.white, size: 25),
                 ),
@@ -262,20 +367,20 @@ class _HomeScreenState extends State<HomeScreen> {
               inset: true,
               radius: 24,
               height: 49,
-              color: const Color(0xFF17171D),
+              color: Pal.c(0xFF17171D),
               padding: const EdgeInsets.symmetric(horizontal: 17),
               child: Row(
                 children: [
-                  const Icon(Icons.search_rounded,
-                      color: Color(0xFF9C98A2), size: 21),
+                  Icon(Icons.search_rounded,
+                      color: Pal.c(0xFF9C98A2), size: 21),
                   const SizedBox(width: 11),
                   Expanded(
                     child: TextField(
                       onChanged: (value) => setState(() => _query = value),
                       style: const TextStyle(fontSize: 14),
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         hintText: 'Поиск в чатах',
-                        hintStyle: TextStyle(color: Color(0xFF77747E)),
+                        hintStyle: TextStyle(color: Pal.c(0xFF77747E)),
                         border: InputBorder.none,
                         isCollapsed: true,
                       ),
@@ -284,8 +389,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   if (_query.isNotEmpty)
                     GestureDetector(
                       onTap: () => setState(() => _query = ''),
-                      child: const Icon(Icons.close_rounded,
-                          size: 18, color: Color(0xFF9C98A2)),
+                      child: Icon(Icons.close_rounded,
+                          size: 18, color: Pal.c(0xFF9C98A2)),
                     ),
                 ],
               ),
@@ -299,7 +404,8 @@ class _HomeScreenState extends State<HomeScreen> {
     required IconData icon,
     required String tooltip,
     required VoidCallback onTap,
-  }) => Tooltip(
+  }) =>
+      Tooltip(
         message: tooltip,
         child: NeuContainer(
           circle: true,
@@ -307,14 +413,14 @@ class _HomeScreenState extends State<HomeScreen> {
           height: 39,
           depth: 3,
           onTap: onTap,
-          child: Icon(icon, size: 19, color: const Color(0xFFD58AA3)),
+          child: Icon(icon, size: 19, color: Pal.c(0xFFD58AA3)),
         ),
       );
 
   Widget _buildList() {
     if (_loading) {
-      return const Center(
-        child: CircularProgressIndicator(color: Color(0xFFB50945)),
+      return Center(
+        child: CircularProgressIndicator(color: Pal.c(0xFFB50945)),
       );
     }
     if (_error != null && _conversations.isEmpty) {
@@ -336,7 +442,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (rows.isEmpty) {
       return RefreshIndicator(
         onRefresh: _load,
-        color: const Color(0xFFB50945),
+        color: Pal.c(0xFFB50945),
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
@@ -349,9 +455,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     height: 92,
                     radius: 28,
                     depth: 5,
-                    color: const Color(0xFF291923),
-                    child: const Icon(Icons.forum_outlined,
-                        size: 40, color: Color(0xFFD36A8D)),
+                    color: Pal.c(0xFF291923),
+                    child: Icon(Icons.forum_outlined,
+                        size: 40, color: Pal.c(0xFFD36A8D)),
                   ),
                   const SizedBox(height: 23),
                   Text(
@@ -370,8 +476,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           ? 'Найдите пользователя и начните первый личный разговор.'
                           : 'Попробуйте изменить поисковый запрос.',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
-                          color: Colors.white60, height: 1.5, fontSize: 13),
+                      style: TextStyle(
+                          color: Pal.fg(0.6), height: 1.5, fontSize: 13),
                     ),
                   ),
                   if (_query.isEmpty) ...[
@@ -392,7 +498,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return RefreshIndicator(
       onRefresh: _load,
-      color: const Color(0xFFB50945),
+      color: Pal.c(0xFFB50945),
       child: ListView.separated(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(17, 1, 17, 18),
@@ -400,7 +506,7 @@ class _HomeScreenState extends State<HomeScreen> {
         separatorBuilder: (_, __) => const SizedBox(height: 9),
         itemBuilder: (context, i) {
           final c = rows[i];
-          final isGroup = c['isGroup'] == true;
+          final isGroup = _conversationIsGroup(c);
           final title = _chatTitle(c);
           final rawLast = c['lastMessage']?.toString() ?? '';
           final last = rawLast.isEmpty
@@ -414,7 +520,8 @@ class _HomeScreenState extends State<HomeScreen> {
           return TweenAnimationBuilder<double>(
             key: ValueKey(c['id'] ?? 'chat_$i'),
             tween: Tween(begin: 0, end: 1),
-            duration: Duration(milliseconds: 190 + (i.clamp(0, 5) * 28).toInt()),
+            duration:
+                Duration(milliseconds: 190 + (i.clamp(0, 5) * 28).toInt()),
             curve: Curves.easeOutCubic,
             builder: (context, value, child) => Opacity(
               opacity: value,
@@ -426,7 +533,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: NeuContainer(
               radius: 19,
               depth: 4,
-              color: const Color(0xFF202027),
+              color: Pal.c(0xFF202027),
               onTap: () {
                 HapticFeedback.selectionClick();
                 _openChat(c);
@@ -449,10 +556,10 @@ class _HomeScreenState extends State<HomeScreen> {
                           title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.w700,
                             fontSize: 14,
-                            color: Colors.white,
+                            color: Pal.foreground,
                           ),
                         ),
                         const SizedBox(height: 5),
@@ -460,8 +567,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           last,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Color(0xFFAAA6B0),
+                          style: TextStyle(
+                            color: Pal.c(0xFFAAA6B0),
                             fontSize: 12,
                           ),
                         ),
@@ -478,8 +585,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           time,
                           style: TextStyle(
                             color: unread > 0
-                                ? const Color(0xFFD58AA3)
-                                : const Color(0xFF85818B),
+                                ? Pal.c(0xFFD58AA3)
+                                : Pal.c(0xFF85818B),
                             fontSize: 10,
                           ),
                         ),
@@ -488,7 +595,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         NeuContainer(
                           radius: 10,
                           depth: 2,
-                          color: const Color(0xFF8F1743),
+                          color: Pal.c(0xFF8F1743),
                           padding: const EdgeInsets.symmetric(
                               horizontal: 7, vertical: 3),
                           child: Text(
@@ -501,8 +608,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         )
                       else
-                        const Icon(Icons.chevron_right_rounded,
-                            color: Color(0xFF77737E), size: 20),
+                        Icon(Icons.chevron_right_rounded,
+                            color: Pal.c(0xFF77737E), size: 20),
                     ],
                   ),
                 ],
@@ -514,19 +621,84 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _calls() => _sectionPage(
-        'СВЯЗЬ В РЕАЛЬНОМ ВРЕМЕНИ',
-        'Звонки',
-        Icons.call_outlined,
-        'Здесь появится история голосовых и видеозвонков. Сигнализация и интерфейс будут добавлены отдельным этапом.',
+  Widget _calls() => FutureBuilder<List<Map<String, dynamic>>>(
+        future: NetworkService.instance.callHistory(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) {
+            return _sectionPage(
+                'СВЯZЬ В РЕАЛЬНОМ ВРЕМЕНИ',
+                'Звонки',
+                Icons.call_outlined,
+                'Не удалось загрузить историю: ${snapshot.error}');
+          }
+          final calls = snapshot.data ?? [];
+          if (calls.isEmpty) {
+            return _sectionPage(
+                'СВЯZЬ В РЕАЛЬНОМ ВРЕМЕНИ',
+                'Звонки',
+                Icons.call_outlined,
+                'История звонков пока пуста. Начать звонок можно из личного чата.');
+          }
+          return ListView(padding: const EdgeInsets.all(18), children: [
+            Text('ИСТОРИЯ СВЯЗИ',
+                style: TextStyle(
+                    color: Pal.c(0xFFB94A70),
+                    letterSpacing: 1.8,
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            const Text('Звонки',
+                style: TextStyle(
+                    fontFamily: 'serif',
+                    fontSize: 32,
+                    fontWeight: FontWeight.bold)),
+            const SizedBox(height: 16),
+            for (final call in calls)
+              Card(
+                  color: Pal.c(0xFF202027),
+                  child: ListTile(
+                    leading: Icon(
+                        call['call_type'] == 'video' ||
+                                call['callType'] == 'video'
+                            ? Icons.videocam_outlined
+                            : Icons.call_outlined,
+                        color: Pal.c(0xFFD36A8D)),
+                    title: Text(call['callType'] == 'video' ||
+                            call['call_type'] == 'video'
+                        ? 'Видеозвонок'
+                        : 'Голосовой звонок'),
+                    subtitle: Text(
+                        '${_callStatus(call['status'])} · ${_callDate(call['createdAt'] ?? call['created_at'])}'),
+                  )),
+          ]);
+        },
       );
+
+  String _callStatus(dynamic value) => switch ('$value') {
+        'ringing' => 'Вызов',
+        'active' => 'Состоялся',
+        'rejected' => 'Отклонён',
+        'ended' => 'Завершён',
+        'missed' => 'Пропущен',
+        _ => 'Неизвестно'
+      };
+
+  String _callDate(dynamic raw) {
+    final ms = raw is num ? raw.toInt() : int.tryParse('$raw') ?? 0;
+    if (ms <= 0) return 'Дата неизвестна';
+    final d = DateTime.fromMillisecondsSinceEpoch(ms).toLocal();
+    return '${d.day.toString().padLeft(2, '0')}.${d.month.toString().padLeft(2, '0')}.${d.year} ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+  }
 
   Widget _modules() => ListView(
         padding: const EdgeInsets.fromLTRB(20, 24, 20, 30),
         children: [
-          const Text('РАСШИРЕНИЯ СВЯЗЬ',
+          Text('РАСШИРЕНИЯ СВЯZЬ',
               style: TextStyle(
-                  color: Color(0xFFB94A70),
+                  color: Pal.c(0xFFB94A70),
                   letterSpacing: 2,
                   fontSize: 11,
                   fontWeight: FontWeight.w800)),
@@ -537,23 +709,70 @@ class _HomeScreenState extends State<HomeScreen> {
                   fontSize: 36,
                   fontWeight: FontWeight.bold)),
           const SizedBox(height: 18),
-          _module(Icons.map_outlined, 'Карты', 'Локации и маршруты'),
-          _module(Icons.calendar_month_outlined, 'Календарь', 'Общие события и планы'),
-          _module(Icons.auto_awesome_outlined, 'AI-помощник', 'Умные заметки и поиск'),
-          _module(Icons.account_balance_wallet_outlined, 'Переводы', 'Перевод пользователю внутри приложения'),
-          _module(Icons.admin_panel_settings_outlined, 'Администрирование', 'Управление аккаунтом и безопасностью'),
+          _moduleAction(
+              Icons.map_outlined,
+              'Карты',
+              'Местоположение и сохранённые места',
+              () => Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => const MapsScreen()))),
+          _moduleAction(
+              Icons.calendar_month_outlined,
+              'Календарь',
+              'События и планы на каждый день',
+              () => Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => const CalendarScreen()))),
+          _moduleAction(
+              Icons.admin_panel_settings_outlined,
+              'Безопасность',
+              'Устройства и настройки аккаунта',
+              () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => ProfileScreen(
+                          username: widget.username,
+                          onLogout: widget.onLogout)))),
         ],
+      );
+
+  Widget _moduleAction(
+          IconData icon, String title, String subtitle, VoidCallback onTap) =>
+      Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        decoration: BoxDecoration(
+            color: Pal.c(0xFF202027),
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: Pal.c(0xFF302A33))),
+        child: ListTile(
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+            leading: Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                    color: Pal.c(0xFF351322),
+                    borderRadius: BorderRadius.circular(15)),
+                child: Icon(icon, color: Pal.c(0xFFD04B78))),
+            title: Text(title,
+                style: const TextStyle(
+                    fontFamily: 'serif',
+                    fontSize: 19,
+                    fontWeight: FontWeight.bold)),
+            subtitle: Text(subtitle,
+                style: TextStyle(color: Pal.fg(0.6), fontSize: 12)),
+            trailing: Icon(Icons.chevron_right, color: Pal.fg(0.54)),
+            onTap: onTap),
       );
 
   Widget _module(IconData icon, String title, String subtitle) => Container(
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: const Color(0xFF202027),
+          color: Pal.c(0xFF202027),
           borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: const Color(0xFF302A33)),
+          border: Border.all(color: Pal.c(0xFF302A33)),
           boxShadow: const [
-            BoxShadow(color: Color(0x66000000), offset: Offset(4, 4), blurRadius: 9),
+            BoxShadow(
+                color: Color(0x66000000), offset: Offset(4, 4), blurRadius: 9),
           ],
         ),
         child: Row(
@@ -562,9 +781,9 @@ class _HomeScreenState extends State<HomeScreen> {
               width: 48,
               height: 48,
               decoration: BoxDecoration(
-                  color: const Color(0xFF351322),
+                  color: Pal.c(0xFF351322),
                   borderRadius: BorderRadius.circular(15)),
-              child: Icon(icon, color: const Color(0xFFD04B78)),
+              child: Icon(icon, color: Pal.c(0xFFD04B78)),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -578,13 +797,14 @@ class _HomeScreenState extends State<HomeScreen> {
                           fontWeight: FontWeight.bold)),
                   const SizedBox(height: 4),
                   Text(subtitle,
-                      style: const TextStyle(color: Colors.white60, fontSize: 12)),
+                      style:
+                          TextStyle(color: Pal.fg(0.6), fontSize: 12)),
                 ],
               ),
             ),
-            const Text('СКОРО',
+            Text('СКОРО',
                 style: TextStyle(
-                    color: Colors.white38,
+                    color: Pal.fg(0.38),
                     fontSize: 10,
                     fontWeight: FontWeight.bold,
                     letterSpacing: 1)),
@@ -592,7 +812,8 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       );
 
-  Widget _sectionPage(String eyebrow, String title, IconData icon, String text) =>
+  Widget _sectionPage(
+          String eyebrow, String title, IconData icon, String text) =>
       Center(
         child: Padding(
           padding: const EdgeInsets.all(30),
@@ -603,14 +824,14 @@ class _HomeScreenState extends State<HomeScreen> {
                 width: 90,
                 height: 90,
                 radius: 28,
-                color: const Color(0xFF291923),
-                child: Icon(icon, size: 42, color: const Color(0xFFD36A8D)),
+                color: Pal.c(0xFF291923),
+                child: Icon(icon, size: 42, color: Pal.c(0xFFD36A8D)),
               ),
               const SizedBox(height: 22),
               Text(eyebrow,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                      color: Color(0xFFB94A70),
+                  style: TextStyle(
+                      color: Pal.c(0xFFB94A70),
                       fontSize: 10,
                       letterSpacing: 1.5,
                       fontWeight: FontWeight.bold)),
@@ -623,7 +844,7 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: 10),
               Text(text,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.white60, height: 1.5)),
+                  style: TextStyle(color: Pal.fg(0.6), height: 1.5)),
             ],
           ),
         ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/palette.dart';
 import 'neu_container.dart';
 
 class NeuNavItem {
@@ -54,18 +55,18 @@ class NeuBottomBar extends StatelessWidget {
                         margin: const EdgeInsets.symmetric(horizontal: 3),
                         decoration: BoxDecoration(
                           color: i == currentIndex
-                              ? const Color(0xFF351522)
+                              ? Pal.c(0xFF351522)
                               : Colors.transparent,
                           borderRadius: BorderRadius.circular(22),
                           border: i == currentIndex
-                              ? Border.all(color: const Color(0xFF542238))
+                              ? Border.all(color: Pal.c(0xFF542238))
                               : null,
                         ),
                         child: Icon(
                           items[i].icon,
                           color: i == currentIndex
-                              ? const Color(0xFFE07A9B)
-                              : const Color(0xFF96939D),
+                              ? Pal.c(0xFFE07A9B)
+                              : Pal.c(0xFF96939D),
                           size: 23,
                         ),
                       ),

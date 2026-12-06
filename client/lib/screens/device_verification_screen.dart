@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter/material.dart';
+import '../core/palette.dart';
 import 'package:flutter/services.dart';
 
 import '../network/network_service.dart';
@@ -21,8 +22,7 @@ class DeviceVerificationScreen extends StatefulWidget {
       _DeviceVerificationScreenState();
 }
 
-class _DeviceVerificationScreenState
-    extends State<DeviceVerificationScreen> {
+class _DeviceVerificationScreenState extends State<DeviceVerificationScreen> {
   final _network = NetworkService.instance;
   bool _loading = true;
   String? _error;
@@ -146,9 +146,9 @@ class _DeviceVerificationScreenState
                   ],
                 ),
                 const SizedBox(height: 10),
-                const Text(
+                Text(
                   'SHA-256 · ключ шифрования + ключ подписи',
-                  style: TextStyle(fontSize: 11, color: Colors.white60),
+                  style: TextStyle(fontSize: 11, color: Pal.fg(0.6)),
                 ),
                 const SizedBox(height: 6),
                 SelectableText(
@@ -164,9 +164,8 @@ class _DeviceVerificationScreenState
                 Align(
                   alignment: Alignment.centerRight,
                   child: TextButton.icon(
-                    onPressed: fingerprint == null
-                        ? null
-                        : () => _copy(fingerprint),
+                    onPressed:
+                        fingerprint == null ? null : () => _copy(fingerprint),
                     icon: const Icon(Icons.copy, size: 16),
                     label: const Text('Копировать'),
                   ),
@@ -242,16 +241,15 @@ class _DeviceVerificationScreenState
                         ),
                       ),
                       if (user.devices.isEmpty)
-                        const Padding(
+                        Padding(
                           padding: EdgeInsets.only(bottom: 16),
                           child: Text(
                             'Нет зарегистрированных устройств.',
-                            style: TextStyle(color: Colors.white60),
+                            style: TextStyle(color: Pal.fg(0.6)),
                           ),
                         )
                       else
-                        for (final device in user.devices)
-                          _deviceCard(device),
+                        for (final device in user.devices) _deviceCard(device),
                       const SizedBox(height: 10),
                     ],
                   ],
