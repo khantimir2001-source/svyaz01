@@ -4,7 +4,7 @@
 #
 Pod::Spec.new do |s|
   s.name             = 'flutter_nearby_connections_plus'
-  s.module_name      = 'flutter_nearby_connections'
+  s.module_name      = 'flutter_nearby_connections_plus'
   s.version          = '0.0.1'
   s.summary          = 'A new flutter plugin project.'
   s.description      = <<-DESC
